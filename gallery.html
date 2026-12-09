@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iJyylrf3wpdOz4Idb4iUcrbPbiXJ6NLA3GK1e+6O1/g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://idlebound.reallynxlive.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>IdleModels · Gallery</title>
+<script src="/web.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "/node_modules/three/build/three.module.js",
+  "three/addons/": "/node_modules/three/examples/jsm/",
+  "three-mesh-bvh": "/node_modules/three-mesh-bvh/build/index.module.js",
+  "three-bvh-csg": "/node_modules/three-bvh-csg/build/index.module.js"
+} }
+</script>
+<link rel="stylesheet" href="/editor.css">
+<link rel="stylesheet" href="/pages.css">
+</head>
+<body class="page">
+<header><h1>Gallery</h1><nav class="row" id="siteNav"></nav></header>
+<div class="row galleryBar"><span class="seg" id="sort"><button data-sort="top" class="on">Top</button><button data-sort="new">New</button><button data-sort="mine">Mine</button><button data-sort="picked">Picked</button></span><span id="count" class="muted"></span></div>
+<main id="grid" class="galleryGrid"></main>
+<div class="row"><button id="more" hidden>More</button></div>
+<div id="detail" hidden><div class="modal detailBox" id="detailBody"></div></div>
+<script type="module" src="/nav.js"></script>
+<script type="module" src="/gallery.js"></script>
+</body>
+</html>

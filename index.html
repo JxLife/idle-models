@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iJyylrf3wpdOz4Idb4iUcrbPbiXJ6NLA3GK1e+6O1/g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://idlebound.reallynxlive.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>IdleModels</title>
+<script src="/web.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "/node_modules/three/build/three.module.js",
+  "three/addons/": "/node_modules/three/examples/jsm/",
+  "three-mesh-bvh": "/node_modules/three-mesh-bvh/build/index.module.js",
+  "three-bvh-csg": "/node_modules/three-bvh-csg/build/index.module.js"
+} }
+</script>
+<link rel="stylesheet" href="/editor.css">
+</head>
+<body class="models">
+<header id="appbar">
+  <div class="brand"><span class="logo">◆</span>IdleModels</div>
+  <nav class="pages">
+    <span id="siteNav" class="sitenav"></span>
+    <a class="staff" href="/dress.html" id="dressBtn" title="Put 3D files on the game's 3D character by hand; saving writes where the game draws them">3D character</a>
+    <a class="staff" href="/tiers.html" title="The Bronze armour set recoloured for every metal tier">Armour tiers</a>
+  </nav>
+  <div class="file">
+    <select id="modelList" title="Open a saved model"></select>
+    <button id="newModel" title="Start a new model">＋ New</button>
+    <button id="save" class="primary" title="Ctrl+S">Save</button>
+    <span class="seg undo"><button id="undo" title="Undo (Ctrl+Z)">↶</button><button id="redo" title="Redo (Ctrl+Shift+Z)">↷</button></span>
+    <span id="saveNote" class="muted"></span>
+  </div>
+  <div class="help"><button id="tutorialBtn" title="A walk-through: make a dagger">Tutorial</button><button id="keysBtn" title="Keyboard shortcuts">Keys</button></div>
+</header>
+<aside id="left">
+  <section class="card">
+    <h2>Model</h2>
+    <div class="grid2">
+      <label>Name <input id="modelName"></label>
+      <label>Id <input id="modelId" placeholder="pickaxe"></label>
+    </div>
+    <div class="grid2">
+      <label>Kind <select id="modelType"></select></label>
+      <label title="Game palette: the Old School colours the style rules check. Any colour: whatever colours you like (32 at most).">Colours <select id="modelColours"><option value="">Game palette</option><option value="free">Any colour</option></select></label>
+    </div>
+  </section>
+  <section class="card grow">
+    <h2>Steps <span class="count" id="stepCount"></span></h2>
+    <p class="muted">Built top to bottom. Click one to change it.</p>
+    <ol id="steps"></ol>
+  </section>
+  <section id="stepPanel" class="card"></section>
+</aside>
+<main id="view">
+  <div id="topbar">
+  <div id="toolbar">
+    <span class="seg" title="Tab switches"><button data-mode="object" title="Object mode: move the whole model (Tab)">Object</button><button data-mode="edit" title="Edit mode: pick vertices, edges or faces (Tab)">Edit</button></span>
+    <span class="seg" id="selModes"><button data-sel="vert" title="1">Vertex</button><button data-sel="edge" title="2">Edge</button><button data-sel="face" title="3">Face</button></span>
+    <span class="seg">
+      <button data-tool="move" title="G: move the selection">Move</button><button data-tool="rotate" title="R">Rotate</button><button data-tool="scale" title="S">Scale</button>
+    </span>
+    <span class="seg" id="editTools">
+      <button data-op="extrude" title="E: extrude the selected faces">Extrude</button>
+      <button data-op="inset" title="I: inset the selected faces">Inset</button>
+      <button data-op="bevel" title="Ctrl+B: bevel the selected faces">Bevel</button>
+      <button data-op="loopcut" title="Ctrl+R: loop cut across the selected edge">Loop cut</button>
+      <button data-op="merge" title="M: merge the selected vertices">Merge</button>
+      <button data-op="mirror" title="Mirror the mesh across X">Mirror</button>
+      <button data-op="delete" title="X: delete the selected faces">Delete</button>
+    </span>
+  </div>
+  </div>
+  <div id="viewbar">
+    <span class="seg" id="viewBtns">
+      <button data-view="front" title="Look from the front (numpad 1)">Front</button><button data-view="side" title="Look from the side (numpad 3)">Side</button><button data-view="top" title="Look from above (numpad 7)">Top</button><button id="orthoBtn" title="Flat view with no perspective, for modelling over a picture (numpad 5)">Flat</button>
+    </span>
+    <span class="seg"><button id="frame" title="Fit the model in the view (Home or .)">Frame</button></span>
+    <span class="seg"><button id="wireBtn" title="Show the edges in Object mode too">Edges</button><button id="bodyBtn" title="Show the item on the body it is worn on (the Wear tab places it)">On body</button></span>
+  </div>
+  <div id="start" hidden>
+    <div class="bigGrid">
+      <button data-start="meshy" id="startMeshy" class="big staff"><b>Picture to 3D</b><span>Paste, drop or pick a picture or game icon; Meshy makes it a 3D model</span></button>
+      <button data-start="character" class="big staff"><b>Place on the character</b><span>Put 3D files and models on the game's 3D character and save where it draws them</span></button>
+    </div>
+    <h2>More ways to start</h2>
+    <div class="startGrid">
+      <button data-start="picture"><b>Picture, by hand</b><span>Rounded, flat, spun or front + side, made here</span></button>
+      <button data-start="draw"><b>Draw</b><span>An outline to inflate, extrude or spin</span></button>
+      <button data-start="shapes"><b>Shapes</b><span>Blocks, cylinders, blades and more</span></button>
+      <button data-start="family"><b>From a family</b><span>A ready blade, tool, bow, helm, shield or potion</span></button>
+      <button data-start="file"><b>Import a 3D file</b><span>.glb, .gltf, .obj or .stl</span></button>
+      <button data-start="open"><b>Open a model</b><span>Carry on with a saved one</span></button>
+    </div>
+    <p class="muted">Tip: paste a picture (Ctrl+V) or drop a picture or 3D file anywhere, at any time.</p>
+  </div>
+
+  <div id="statusbar"><span id="status"></span><span id="hint">Drag: orbit · right-drag: pan · scroll: zoom · click: select (Shift adds)</span></div>
+</main>
+<aside id="right">
+  <nav id="tabs"><button data-tab="add" title="Add shapes, drawings, pictures and files"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i>Add</button><button data-tab="paint" title="Colours and shading"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.2-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="11" cy="7" r="1.2"/><circle cx="15.5" cy="8.5" r="1.2"/></svg></i>Paint</button><button data-tab="morph" title="Blend a family's variants"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></i>Morph</button><button data-tab="wear" title="Place it on the character"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><path d="M6 10h12M12 10v5M9 21l3-6 3 6"/></svg></i>Wear</button><button data-tab="icon" title="The item icons it makes"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 16l5-5 4 4 2-2 5 5"/></svg></i>Icon</button><button data-tab="check" title="The style rules, and export"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></i>Check</button></nav>
+  <section data-pane="add">
+    <div class="card">
+      <h2>Make from</h2>
+      <div class="tiles">
+        <button id="pictureOpen" title="Any picture made 3D: rounded, flat, spun round, or from a front and a side view. Paste one (Ctrl+V) or drop one on the view."><b>Picture</b><span>Paste, drop or pick one</span></button>
+        <button id="drawOpen" title="Draw an outline to inflate or extrude, or a profile to spin round (lathe). Key: D"><b>Drawing</b><span>Outline or profile</span></button>
+        <button id="importOpen" title="A model from another program or an image-to-3D tool, tidied into this style: centred, sized, cut to a triangle budget and its colours to the palette."><b>3D file</b><span>.glb .gltf .obj .stl</span></button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Shapes</h2>
+      <div id="shapes" class="grid"></div>
+    </div>
+    <div class="card">
+      <h2>Family base</h2>
+      <p class="muted">A ready base mesh; blend its variants on the Morph tab.</p>
+      <div class="row"><select id="familyPick"></select><button id="familyAdd">Add base</button></div>
+    </div>
+    <div class="card">
+      <h2>Reference pictures</h2>
+      <p class="muted">Pictures behind the model to build over, shown only here. Line them up with the Front, Side, Top and Flat views.</p>
+      <div id="refList"></div>
+      <div class="row"><button id="refAdd">Add a picture…</button></div>
+    </div>
+  </section>
+  <section data-pane="paint">
+    <div class="card">
+    <h2>Palette</h2>
+    <p class="muted">Pick a colour, then P paints the selected faces (Edit mode, Face).</p>
+    <div id="palette"></div>
+    <label class="check" title="Any colour at all. A model on the game palette counts it as off the palette (Check tab); set the model's Colours to Any colour to use them freely.">Any colour <input type="color" id="anyColour" value="#b8701f"></label>
+    <div class="row"><button id="paintSel" class="primary">Paint selected (P)</button><span id="currentPaint" class="muted"></span></div>
+    </div>
+    <div class="card">
+    <h2>Shading</h2>
+    <p class="muted">For the selected faces (Edit mode, Face).</p>
+    <div class="row"><button id="smoothSel" title="Shade the selected faces smooth">Smooth</button><button id="flatSel">Flat</button><button id="flipSel">Flip</button></div>
+    <div class="row"><button id="snapAll" title="Move every face to its nearest palette colour">Snap all to palette</button></div>
+    </div>
+  </section>
+  <section data-pane="morph">
+    <div id="morphPanel" class="card"></div>
+  </section>
+  <section data-pane="wear">
+    <div class="card">
+    <h2>Try it on</h2>
+    <div class="grid2">
+      <label>Body <select id="wearBody"></select></label>
+      <label>Worn at <select id="wearSocket"></select></label>
+    </div>
+    <div class="row staff"><button id="wearSaveGame" class="primary" title="Draw this item where it sits on the 3D bodies, from the front as the game's 2D character is seen, and save it for the game (male and female, every tier)">Save to game</button><button id="wearDoll" title="See this item on the game's 2D character">See in game</button><button id="wearFront" title="Look straight at the body from the front, as the game's character is seen">Front view</button><button id="wearRemoveGame" class="quiet" title="Take this item's saved picture out of the game: it goes back to being drawn from its icon">Remove from game</button></div>
+    <p class="muted staff" id="wearGameNote">Place the item on the body above, then Save to game: the game's character holds it just like this, on both bodies.</p>
+    <label class="check" title="Ticked: the item sits differently on this body than on the other (moving it here leaves the other body's placement alone). Unticked: both bodies share one placement."><input type="checkbox" id="wearOwn"> <span id="wearOwnLabel">Own placement for this body</span></label>
+    <label class="check"><input type="checkbox" id="wearClothes" checked> Clothes on: the in-game doll. Off: the skin armour is fitted to</label>
+    <label>Offset (x, y, z)</label><div class="vec" id="wearPos"></div>
+    <label>Turn (x, y, z degrees)</label><div class="vec" id="wearRot"></div>
+    <label>Size <input id="wearScale"></label>
+    <div class="row"><button id="placeBtn" title="Then G, R, S or the toolbar's Move, Rotate, Scale">Place it on the body</button><span class="muted" id="placeNote"></span></div>
+    </div>
+    <div class="card">
+    <h2>Pose</h2>
+    <div class="row"><select id="posePreset"></select><label class="check"><input type="checkbox" id="poseMirror"> Mirror both sides</label></div>
+    <div class="row"><button id="poseJoints" title="Click a joint, then turn it with the gizmo">Pose joints in the view</button><button id="poseReset">Reset pose</button></div>
+    <div id="poseSliders"></div>
+    <canvas id="wearPreview" width="300" height="240"></canvas>
+    <p class="muted">On both bodies. Steps that use "the body it's worn on" refit to each.</p>
+    </div>
+    <div class="card">
+    <h2>Fit to the body</h2>
+    <p class="muted">Start armour from the body's own parts, pushed out a little: it fits exactly, and switches with the body.</p>
+    <div id="partChecks" class="checks"></div>
+    <div class="grid2">
+      <label>Out from the skin <input id="bpOffset" value="0.025"></label>
+      <label>Paint <select id="bpPaint"></select></label>
+    </div>
+    <div class="row"><button id="bpAdd" class="primary">Add body parts</button></div>
+    <p class="muted">Wrap pulls vertices onto the body (the selected ones in Edit mode, or all within reach): a cape or plate laid onto it.</p>
+    <div class="grid2">
+      <label>Out from the skin <input id="wrapOffset" value="0.015"></label>
+      <label>Reach <input id="wrapReach" value="0.15"></label>
+    </div>
+    <div class="row"><button id="wrapGo">Wrap to the body</button></div>
+    </div>
+  </section>
+  <section data-pane="icon">
+    <div class="card">
+    <h2>Preview</h2>
+    <div class="row"><select id="tier"></select></div>
+    <div id="iconRow">
+      <figure><canvas id="icon" width="128" height="128"></canvas><figcaption>New</figcaption></figure>
+      <figure><img id="current" alt=""><figcaption>In the game now</figcaption></figure>
+    </div>
+    <p id="iconScore" class="muted"></p>
+    </div>
+    <div class="card">
+    <h2>Camera</h2>
+    <label>Rotation (x, y, z degrees)</label><div class="vec" id="camRot"></div>
+    <div class="grid2">
+      <label>Zoom <input id="camZoom"></label>
+      <label class="check"><input type="checkbox" id="camFit"> Fit to the model</label>
+    </div>
+    <label>Offset (x, y)</label><div class="vec two" id="camOffset"></div>
+    <label class="check"><input type="checkbox" id="showIconView"> See the icon angle in the view</label>
+    </div>
+    <div class="card">
+    <h2>Items</h2>
+    <label>Item ids <input id="itemPattern" placeholder="{tier}_pickaxe"></label>
+    <div id="tierChecks" class="checks"></div>
+    <div class="row staff">
+      <button id="renderOut" title="Writes tools/art/modeler/out/<item>.png">Render icons</button>
+      <button id="renderAssets" class="danger" title="Overwrites Assets/Items/<item>.png">Write to Assets/Items</button>
+    </div>
+    <div id="strip"></div>
+    <p id="renderNote" class="muted"></p>
+    </div>
+  </section>
+  <section data-pane="check">
+    <div id="checkPanel" class="card"></div>
+    <div class="card">
+    <h2>Reduce</h2>
+    <div class="row"><label class="inline">Reduce to <input id="reduceTo" value="300"></label><button id="reduceGo">Reduce</button></div>
+    </div>
+    <div class="card">
+    <h2>Export</h2>
+    <div class="row"><button id="exportGlb" class="primary" title="A .glb file for Blender (File → Import → glTF 2.0): one material per colour, in the tier shown">Export GLB (Blender)</button><button id="exportGltf">Export glTF</button></div>
+    </div>
+  </section>
+</aside>
+
+<div id="drawModal" hidden>
+  <div class="modal">
+    <div class="row"><h2 style="margin:0">Draw</h2></div>
+    <div class="drawBody">
+      <canvas id="drawCanvas" width="520" height="520"></canvas>
+      <div class="drawSide">
+        <label>Trace over <select id="drawRef"><option value="">Nothing</option></select></label>
+        <label>Paint <select id="drawPaint"></select></label>
+        <h2>Make it</h2>
+        <div class="seg kinds"><button data-kind="inflate" class="on">Inflate</button><button data-kind="extrude">Extrude</button><button data-kind="lathe">Lathe</button></div>
+        <div id="kindParams"></div>
+        <div class="row"><button id="drawUndo">Undo point</button><button id="drawClear">Clear</button></div>
+        <div class="row"><button id="drawMake" class="primary">Make</button><button id="drawCancel">Cancel</button></div>
+        <p class="muted" id="drawNote"></p>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="picModal" hidden>
+  <div class="modal wide">
+    <div class="row"><h2 style="margin:0" id="picTitle">Picture to 3D</h2><span class="muted grow" id="picHint">Paste a picture (Ctrl+V), drop one in, or pick one.</span></div>
+    <div class="picBody">
+      <div class="picSrc">
+        <div id="picSources">
+          <div class="drop" id="picFront" data-slot="front"><canvas width="220" height="220"></canvas><span class="dropHint">Front picture<br>paste, drop or pick</span></div>
+          <div class="row"><button data-pick="front">File…</button><button data-paste="front">Paste</button><input id="picIcon" list="iconList" placeholder="Game icon…"></div>
+          <div id="sideBox">
+            <div class="drop small" id="picSide" data-slot="side"><canvas width="220" height="220"></canvas><span class="dropHint">Side picture<br>paste, drop or pick</span></div>
+            <div class="row"><button data-pick="side">File…</button><button data-paste="side">Paste</button><input id="picSideIcon" list="iconList" placeholder="Game icon…"></div>
+            <label class="check"><input type="checkbox" data-p="sideFlip"> The side picture faces left</label>
+          </div>
+          <h2>Background</h2>
+          <div class="slider"><span>Take off</span><input type="range" data-p="tolerance" min="0" max="160" step="2"><span></span></div>
+          <label class="check"><input type="checkbox" data-p="holes"> Also inside holes</label>
+          <label class="check"><input type="checkbox" data-p="crop"> Fit it to the frame</label>
+          <label class="check"><input type="checkbox" data-p="skipDark"> Leave out a dark outline</label>
+        </div>
+        <div id="fileSource" hidden>
+          <p><b id="fileName"></b></p>
+          <div class="row"><button id="fileAgain">Another file…</button></div>
+        </div>
+      </div>
+      <div class="picView"><canvas id="picPreview" width="440" height="440"></canvas><p class="muted" id="picInfo"></p></div>
+      <div class="picSet">
+        <div id="picShape">
+          <h2>Shape</h2>
+          <div class="methods" id="picMethods"><button data-method="round">Rounded</button><button data-method="flat">Flat</button><button data-method="facet">Faceted</button><button data-method="spin">Spin</button><button data-method="two">Front + side</button></div>
+          <p class="muted" id="picAbout"></p>
+          <div id="picParams"></div>
+        </div>
+        <div id="fileParams" hidden>
+          <h2>Size</h2>
+          <div class="slider"><span>Height</span><input type="range" data-p="size" min=".4" max="3" step=".1"><span></span></div>
+        </div>
+        <h2>Detail</h2>
+        <div class="slider"><span>Triangles</span><input type="range" data-p="budget" min="40" max="3000" step="20"><span></span></div>
+        <h2>Colours</h2>
+        <div class="slider"><span>How many</span><input type="range" data-p="colours" min="2" max="32" step="1"><span></span></div>
+        <label>Colours from <select data-p="palette"><option value="1">the game palette</option><option value="0">the picture, as they are</option></select></label>
+        <label title="Faces close to the tier's metal become Metal, so the model recolours by tier">Metal for tier <select data-p="tier" id="picTier"></select></label>
+        <label class="check" id="lightRow"><input type="checkbox" data-p="light"> Take the painted light and shade out</label>
+        <div class="row"><button id="picMake" class="primary">Make model</button><button id="picRef" title="Show this picture behind the model to build over, instead">Use as a reference</button><button id="picCancel">Cancel</button></div>
+        <p class="muted" id="picNote"></p>
+      </div>
+    </div>
+  </div>
+</div>
+<input type="file" id="fileInput" hidden accept="image/*,.glb,.gltf,.obj,.stl">
+<datalist id="iconList"></datalist>
+<div id="dropCover" hidden><div>Drop a picture to make it 3D, or a 3D file to bring it in</div></div>
+<div id="keysModal" hidden><div class="modal small" id="keysBody"></div></div>
+<div id="tut" hidden><div id="tutBox"><p id="tutText"></p><div class="row"><span id="tutStep" class="muted"></span><button id="tutNext">Next</button><button id="tutSkip">End tutorial</button></div></div></div>
+<script type="module" src="/nav.js"></script>
+<script type="module" src="/editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+/* The Item maker and Gallery pages (items.html, gallery.html): one column, not the editor's three. */
+html:has(body.page), body.page { height: auto; min-height: 100%; }
+body.page { display: block; overflow: auto; padding: 0 20px 40px; max-width: 1180px; margin: 0 auto; }
+body.page > header { display: flex; align-items: center; gap: 12px; padding: 14px 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 14px; flex-wrap: wrap; }
+body.page > header h1 { flex: none; font-size: 20px; }
+body.page > header #siteNav { flex: 1; }
+a { color: var(--gold); }
+label.btn.file input { display: none; }
+a.btn, label.btn { display: inline-block; text-decoration: none; color: var(--text); background: #2a2d35; border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; cursor: pointer; margin: 0; font-size: 13px; }
+a.btn:hover, label.btn:hover { background: #343844; }
+textarea { font: inherit; color: var(--text); background: #2a2d35; border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; width: 100%; resize: vertical; display: block; margin-top: 2px; }
+textarea:focus { outline: 1px solid var(--gold); }
+
+.maker { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.form { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+.preview { position: sticky; top: 14px; }
+.stat { margin: 2px 0; }
+.stat span { flex: 1; }
+.stat input { width: 90px; text-align: right; }
+.stat button { padding: 2px 8px; }
+
+.card { background: #1d1f24; border: 1px solid #4a4434; border-radius: 6px; padding: 12px; box-shadow: 0 4px 16px #0006; }
+.cardTop { display: flex; gap: 12px; align-items: center; }
+.cardTop img, .cardTop .noIcon { width: 72px; height: 72px; flex: none; border-radius: 6px; background: #262830; image-rendering: auto; }
+.cardTop .noIcon { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; }
+.cardTop b { font-size: 16px; color: var(--gold); display: block; }
+.cardStats { margin: 10px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.cardStats > div { display: flex; justify-content: space-between; gap: 12px; }
+.cardStats b { font-variant-numeric: tabular-nums; }
+.cardDesc { margin: 10px 0 0; color: var(--muted); font-style: italic; }
+
+.galleryBar { margin-bottom: 12px; }
+.galleryGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.tile { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+.tile:hover { border-color: #5a5440; }
+.tile.picked { border-color: var(--gold); }
+.tile img, .tile .noIcon { width: 100%; aspect-ratio: 1; object-fit: contain; background: #1b1c21; border-radius: 4px; }
+.tile .noIcon { display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.tile b { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .row { margin: 0; justify-content: space-between; flex-wrap: nowrap; }
+.badge { position: absolute; top: 8px; left: 8px; background: var(--gold); color: #1b1608; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 3px; }
+.vote { padding: 2px 8px; }
+.vote.on { background: #3a3218; border-color: var(--gold); color: var(--gold); }
+
+#detail { position: fixed; inset: 0; background: #000a; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
+#detail[hidden] { display: none; }
+.detailBox { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; width: min(860px, 100%); max-height: 100%; overflow: auto; }
+.detailCols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+.detailCols canvas { width: 100%; aspect-ratio: 1; display: block; background: #1b1c21; border-radius: 6px; }
+.bigIcon { width: 100%; aspect-ratio: 1; object-fit: contain; background: #1b1c21; border-radius: 6px; }
+
+@media (max-width: 760px) {
+  .maker, .detailCols { grid-template-columns: 1fr; }
+  .preview { position: static; }
+  body.page { padding: 0 12px 30px; }
+}

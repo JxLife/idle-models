@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iJyylrf3wpdOz4Idb4iUcrbPbiXJ6NLA3GK1e+6O1/g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://idlebound.reallynxlive.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>IdleModels · Item maker</title>
+<script src="/web.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "/node_modules/three/build/three.module.js",
+  "three/addons/": "/node_modules/three/examples/jsm/",
+  "three-mesh-bvh": "/node_modules/three-mesh-bvh/build/index.module.js",
+  "three-bvh-csg": "/node_modules/three-bvh-csg/build/index.module.js"
+} }
+</script>
+<link rel="stylesheet" href="/editor.css">
+<link rel="stylesheet" href="/pages.css">
+</head>
+<body class="page">
+<header><h1>Item maker</h1><nav class="row" id="siteNav"></nav></header>
+<main class="maker">
+  <section class="form">
+    <div class="grid2">
+      <label>Name <input id="name" maxlength="40" placeholder="Emberfang"></label>
+      <label>Kind <select id="kind"></select></label>
+    </div>
+    <label>Description <textarea id="desc" maxlength="200" rows="2"></textarea></label>
+    <h2>Look</h2>
+    <div class="grid2">
+      <label>Model <select id="model"></select></label>
+      <label>Metal <select id="tier"></select></label>
+    </div>
+    <div class="row"><label class="btn file">Use a picture… <input type="file" id="picture" accept="image/*" hidden></label><a class="btn" href="/">Make a model</a></div>
+    <h2>Stats</h2>
+    <div id="stats"></div>
+    <div class="row"><select id="statPick"></select><button id="statAdd">Add</button></div>
+    <div class="row"><button id="post" class="primary">Post to the gallery</button><button id="clear">Start again</button></div>
+    <p id="note" class="muted"></p>
+  </section>
+  <section class="preview">
+    <h2>Preview</h2>
+    <div id="card"></div>
+  </section>
+</main>
+<script type="module" src="/nav.js"></script>
+<script type="module" src="/items.js"></script>
+</body>
+</html>

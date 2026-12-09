@@ -1,0 +1,5 @@
+{
+  "about": "Where the game's 2D doll (360 x 648) sits on each 3D body, seen from the front: doll x = cx + X / s, doll y = fy - (Y + 0.9) / s. Measured by tools/art/modeler/import-armour.cjs.",
+  "male": { "s": 0.0034284, "cx": 182, "fy": 613 },
+  "female": { "s": 0.0033403, "cx": 182, "fy": 616 }
+}
