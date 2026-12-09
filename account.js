@@ -3,8 +3,8 @@
 // hands back a token that only works for the gallery.
 export const WEB = !!window.IDLEMODELS_WEB;
 const KEY = 'idlemodels_login';
-// localStorage 'idlemodels_server' points a development copy at a local server (npm run dev in server/).
-export const SERVER = (() => { try { return localStorage.getItem('idlemodels_server') || ''; } catch { return ''; } })() || 'https://idlebound.reallynxlive.workers.dev';
+import { SERVER } from './server-url.js';
+export { SERVER };
 
 const store = {
   get() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } },
