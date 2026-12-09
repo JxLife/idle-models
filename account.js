@@ -46,7 +46,7 @@ export function gate(force = false) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'gate';
-    el.innerHTML = `<div class="gateBox"><h1>IdleModels</h1><p>Make items for IdleBound and share them in the gallery.</p>
+    el.innerHTML = `<div class="gateBox"><img class="gateLogo" src="/Assets/UI/logo-transparent.png" alt="IdleBound"><h1>IdleModels</h1><p>Make items for IdleBound and share them in the gallery.</p>
       <button class="primary steam" id="gateSignIn">Sign in through Steam</button><p class="bad" id="gateError"></p>
       <p class="muted">You need an IdleBound character.</p></div>`;
     document.body.appendChild(el);

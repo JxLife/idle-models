@@ -229,7 +229,9 @@ body.models .startGrid button { min-height: 64px; padding: 8px 10px; }
 #gate { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; align-items: center; justify-content: center; }
 #gate[hidden] { display: none; }
 .gateBox { text-align: center; max-width: 360px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.gateBox h1 { font-size: 28px; flex: none; }
+.gateBox { max-width: 440px; }
+.gateLogo { width: min(440px, 90vw); aspect-ratio: 1160 / 420; object-fit: cover; margin-bottom: 4px; }
+.gateBox h1 { font-size: 22px; flex: none; }
 .gateBox p { margin: 0; }
 button.steam { font-size: 15px; padding: 10px 18px; }
 nav#siteNav { gap: 4px; }
