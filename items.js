@@ -1,15 +1,16 @@
-// The Item maker (items.html): name, kind, stats and a look (one of your models, or a picture), shown as the game's
+// The Item maker (items.html): name, kind, stats and a look (one of your models, drawn the game's way), shown as the game's
 // item card, then posted to the gallery (gallery.html) for everyone to see and vote on.
 import { TIERS } from './style.js';
 import { loadModel, loadFamilies, loadBodies } from './loader.js';
-import { KINDS, STATS, STARTING_STATS, statName, cardHtml, bakeModel, modelIcon, pictureIcon } from './itemkit.js';
+import { KINDS, STATS, STARTING_STATS, SHAPES, statName, cardHtml, bakeModel, modelIcon, styleReport, canTryOn } from './itemkit.js';
+import { tryOnPanel, wearOf, stateFromWear } from './tryon.js';
 import { api, gate, login, esc } from './account.js';
 
 const $ = id => document.getElementById(id);
 const DRAFT = 'idlemodels_item_draft';
 let draft = (() => { try { return JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch { return null; } })()
-  || { name: '', kind: 'weapon', desc: '', model: '', tier: 'bronze', stats: { attack: 0, strength: 0 }, picture: '' };
-let ctx = { families: {}, bodies: {} }, model = null, icon = '';
+  || { name: '', kind: 'weapon', desc: '', model: '', tier: 'bronze', stats: { attack: 0, strength: 0 } };
+let ctx = { families: {}, bodies: {} }, model = null, icon = '', report = null;
 const keep = () => { try { localStorage.setItem(DRAFT, JSON.stringify(draft)); } catch {} };
 
 $('kind').innerHTML = KINDS.map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
@@ -25,13 +26,39 @@ function drawStats() {
 function drawCard() {
   $('card').innerHTML = cardHtml({ ...draft, stats: draft.stats }, { icon });
 }
+function drawShapes() {
+  $('shapes').innerHTML = (SHAPES[draft.kind] || []).map(([id, n]) => `<a class="btn" href="/?start=${id}" title="Open the modeller with a ready ${esc(n.toLowerCase())} to change">Start from a ${esc(n.toLowerCase())}</a>`).join('');
+}
+// The check under the card: what a gallery post must be (styleReport()), and how to fix each miss.
+function drawStyle() {
+  report = null;
+  if (model) { try { report = styleReport(model, ctx); } catch {} }
+  $('styleBox').innerHTML = !report ? '' : report.problems.length
+    ? `<div class="styleCheck warn"><b>Before posting</b><ul>${report.fixes.map(([p, f]) => `<li>${esc(p)}${f ? `<br><span>${esc(f)}</span>` : ''}</li>`).join('')}</ul></div>`
+    : `<div class="styleCheck good"><b class="ok">Ready to post</b> <span class="muted">${report.tris} triangles, ${report.colours} colours</span></div>`;
+}
+// Try on: the model on the 3D character, for kinds that are worn or held; placed by hand, with body parts switched off.
+let tryView = null, tryState = {}, tryFor = '';
+async function drawTry() {
+  tryView?.stop(); tryView = null;
+  const on = !!model && canTryOn(draft.kind);
+  $('tryBox').hidden = $('tryHead').hidden = !on;
+  if (!on) return;
+  const key = `${draft.model}|${draft.kind}`;
+  if (key !== tryFor) {
+    tryState = { ...(tryFor || key !== draft.wearFor ? {} : stateFromWear(draft.wear)), body: tryState.body, partsOpen: tryState.partsOpen };
+    tryFor = key;
+  }
+  const saveWear = () => { draft.wear = wearOf(tryState); draft.wearFor = key; keep(); };
+  try { tryView = await tryOnPanel($('tryBox'), { model, kind: draft.kind, tier: draft.tier, ctx, state: tryState, onChange: saveWear }); }
+  catch (e) { $('note').textContent = `Could not try it on: ${e.message}`; }
+}
 async function drawIcon() {
   icon = '';
-  if (draft.picture) icon = draft.picture;
-  else if (model) {
+  if (model) {
     try { icon = modelIcon(model, ctx, draft.tier); } catch (e) { $('note').textContent = `That model could not be drawn: ${e.message}`; }
   }
-  drawCard();
+  drawCard(); drawStyle(); drawTry();
 }
 async function pickModel(id) {
   draft.model = id; model = null;
@@ -42,7 +69,7 @@ async function pickModel(id) {
 
 function fill() {
   $('name').value = draft.name; $('kind').value = draft.kind; $('desc').value = draft.desc; $('tier').value = draft.tier;
-  drawStats();
+  drawStats(); drawShapes();
 }
 $('name').addEventListener('input', e => { draft.name = e.target.value; keep(); drawCard(); });
 $('desc').addEventListener('input', e => { draft.desc = e.target.value; keep(); drawCard(); });
@@ -50,17 +77,10 @@ $('kind').addEventListener('change', e => {
   const untouched = Object.values(draft.stats).every(v => !v);
   draft.kind = e.target.value;
   if (untouched) draft.stats = Object.fromEntries((STARTING_STATS[draft.kind] || []).map(k => [k, 0]));
-  keep(); drawStats(); drawCard();
+  keep(); drawStats(); drawShapes(); drawCard(); drawStyle(); drawTry();
 });
 $('tier').addEventListener('change', e => { draft.tier = e.target.value; keep(); drawIcon(); });
-$('model').addEventListener('change', e => { draft.picture = ''; pickModel(e.target.value); });
-$('picture').addEventListener('change', async e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  try { draft.picture = await pictureIcon(file); draft.model = ''; $('model').value = ''; model = null; keep(); drawIcon(); }
-  catch (err) { $('note').textContent = err.message; }
-  e.target.value = '';
-});
+$('model').addEventListener('change', e => pickModel(e.target.value));
 $('stats').addEventListener('input', e => {
   const k = e.target.dataset.stat;
   if (!k) return;
@@ -74,7 +94,7 @@ $('stats').addEventListener('click', e => {
 });
 $('statAdd').addEventListener('click', () => { draft.stats[$('statPick').value] = 0; keep(); drawStats(); drawCard(); });
 $('clear').addEventListener('click', () => {
-  draft = { name: '', kind: 'weapon', desc: '', model: '', tier: 'bronze', stats: { attack: 0, strength: 0 }, picture: '' };
+  draft = { name: '', kind: 'weapon', desc: '', model: '', tier: 'bronze', stats: { attack: 0, strength: 0 } };
   model = null; $('model').value = ''; keep(); fill(); drawIcon(); $('note').textContent = '';
 });
 
@@ -82,9 +102,10 @@ $('post').addEventListener('click', async () => {
   const note = $('note');
   if (!login()) { gate(true); return; }
   if (draft.name.trim().length < 2) { note.textContent = 'Give it a name.'; return; }
-  if (!icon) { note.textContent = 'Pick a model or a picture for its look.'; return; }
+  if (!model || !icon) { note.textContent = 'Pick a model for its look.'; return; }
+  if (!report || report.problems.length) { note.textContent = 'Fix what the check under the preview lists first.'; return; }
   const stats = Object.fromEntries(Object.entries(draft.stats).filter(([, v]) => v));
-  const body = { name: draft.name.trim(), kind: draft.kind, desc: draft.desc.trim(), stats, icon, model: model ? { ...bakeModel(model, ctx), tierList: [draft.tier] } : {} };
+  const body = { name: draft.name.trim(), kind: draft.kind, desc: draft.desc.trim(), stats, icon, model: { ...bakeModel(model, ctx), tierList: [draft.tier] }, wear: canTryOn(draft.kind) ? wearOf(tryState) : null };
   $('post').disabled = true; note.textContent = 'Posting…';
   try {
     const { id } = await api('/models/items', body);

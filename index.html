@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-B05H0vSlOA7sSBpXi1AeANxkivYR03a9y871BdrF3K0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://idlebound.reallynxlive.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3uwic55KmDluHpRr2Z4zy/AuuvlcGyfuAwX4aohwG94='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://idlebound.reallynxlive.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>IdleModels</title>
 <script src="/web.js"></script>
@@ -149,10 +149,9 @@
       <label>Body <select id="wearBody"></select></label>
       <label>Worn at <select id="wearSocket"></select></label>
     </div>
-    <div class="row staff"><button id="wearSaveGame" class="primary" title="Draw this item where it sits on the 3D bodies, from the front as the game's 2D character is seen, and save it for the game (male and female, every tier)">Save to game</button><button id="wearDoll" title="See this item on the game's 2D character">See in game</button><button id="wearFront" title="Look straight at the body from the front, as the game's character is seen">Front view</button><button id="wearRemoveGame" class="quiet" title="Take this item's saved picture out of the game: it goes back to being drawn from its icon">Remove from game</button></div>
-    <p class="muted staff" id="wearGameNote">Place the item on the body above, then Save to game: the game's character holds it just like this, on both bodies.</p>
+    <div class="row staff"><button id="wearFront" title="Look straight at the body from the front">Front view</button></div>
     <label class="check" title="Ticked: the item sits differently on this body than on the other (moving it here leaves the other body's placement alone). Unticked: both bodies share one placement."><input type="checkbox" id="wearOwn"> <span id="wearOwnLabel">Own placement for this body</span></label>
-    <label class="check"><input type="checkbox" id="wearClothes" checked> Clothes on: the in-game doll. Off: the skin armour is fitted to</label>
+    <label class="check"><input type="checkbox" id="wearClothes" checked> Clothes on. Off: the skin armour is fitted to</label>
     <label>Offset (x, y, z)</label><div class="vec" id="wearPos"></div>
     <label>Turn (x, y, z degrees)</label><div class="vec" id="wearRot"></div>
     <label>Size <input id="wearScale"></label>

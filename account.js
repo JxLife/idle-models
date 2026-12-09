@@ -17,7 +17,7 @@ let signInError = '';
   if (!location.hash.includes('token=') && !location.hash.includes('error=')) return;
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get('token')) store.set({ token: h.get('token'), pid: h.get('pid'), name: h.get('name') || '', admin: h.get('admin') === '1' });
-  else signInError = { 'no-character': 'Make a character in IdleBound first, then sign in.', banned: 'This account is banned.' }[h.get('error')] || 'Steam sign-in failed. Try again.';
+  else signInError = { 'no-character': 'Make a character in IdleBound first, then sign in.', banned: 'This account is banned.', cancelled: 'Sign-in cancelled.' }[h.get('error')] || 'Steam sign-in didn\'t finish. Try again.';
   history.replaceState(null, '', location.pathname + location.search);
 })();
 

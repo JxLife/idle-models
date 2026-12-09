@@ -51,21 +51,38 @@ export function galleryModel(model) {
     ...(model.camera && typeof model.camera === 'object' ? { camera: { ...defaultCamera(), ...model.camera } } : {}), tierList: tiers.length ? tiers : ['bronze'],
     steps: [{ op: 'import', mesh: { verts: mesh.verts, faces: mesh.faces.map(f => ({ v: f.v, c: f.c, s: Number.isInteger(f.s) ? f.s : 0 })) } }] };
 }
+// Ready shapes (the modeller's family bases) to start a model of each kind from.
+export const SHAPES = { weapon: [['blade', 'Sword'], ['bow', 'Bow']], tool: [['hafted', 'Tool']], helm: [['helm', 'Helm']], shield: [['shield', 'Shield']], potion: [['potion', 'Potion']] };
+// The style check (STYLE.md) on a model, each problem with how to fix it in the modeller.
+const FIXES = [
+  [/triangles: \d+ at most/, 'Reduce tab → Reduce, or fewer cuts and bevels.'],
+  [/too plain/, 'Add a bevel or a few cuts so it has some shape.'],
+  [/not closed/, 'Open it in the modeller: Check tab shows the holes; join or cap them.'],
+  [/colours: \d+ at most/, 'Repaint a few faces in colours it already uses.'],
+];
+// What a gallery post must be (the owner, 2026-12-09): any colours, up to 32 of them, 20 to 800 triangles, and a closed
+// mesh. The server holds posts to the same rules (galleryStyleProblems() in server/src/models-gallery.js).
+export const POST_TRIS = [20, 800], POST_COLOURS = 32;
+export function styleReport(model, ctx) {
+  const { mesh } = evaluate(migrate(model), ctx);
+  const tris = mesh.triCount(), colours = new Set(mesh.faces.map(f => f.c)).size, closed = mesh.isClosed(), problems = [];
+  if (tris > POST_TRIS[1]) problems.push(`${tris} triangles: ${POST_TRIS[1]} at most`);
+  if (tris < POST_TRIS[0]) problems.push(`${tris} triangles: too plain, ${POST_TRIS[0]} at least`);
+  if (colours > POST_COLOURS) problems.push(`${colours} colours: ${POST_COLOURS} at most`);
+  if (!closed) problems.push('the mesh has holes or loose edges (not closed)');
+  return { tris, colours, closed, problems, fixes: problems.map(p => [p, FIXES.find(([re]) => re.test(p))?.[1] || '']) };
+}
+// Kinds that are worn or held, so Try on can put them on the 3D character.
+export const canTryOn = kind => ['weapon', 'tool', 'helm', 'body', 'legs', 'boots', 'gloves', 'shield', 'cape', 'amulet'].includes(kind);
+// The model as a .glb file to save (for other 3D programs).
+export function downloadGlb(model, name, ctx, tier = model.tierList?.[0] || 'bronze') {
+  const { mesh } = evaluate(migrate(model), ctx);
+  const file = String(name || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'item';
+  const url = URL.createObjectURL(new Blob([mesh.toGLB(tier, name || file)], { type: 'model/gltf-binary' }));
+  Object.assign(document.createElement('a'), { href: url, download: `${file}.glb` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
 export function modelIcon(model, ctx, tier = model.tierList?.[0] || 'bronze') {
   const { mesh } = evaluate(migrate(model), ctx);
   return renderIcon(mesh, tier, model.camera).toDataURL('image/png');
-}
-// A picture fitted into the 128 square the game's icons use.
-export async function pictureIcon(file) {
-  const url = URL.createObjectURL(file), img = new Image();
-  await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = () => reject(new Error('That picture could not be opened.')); img.src = url; });
-  URL.revokeObjectURL(url);
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const s = Math.min(128 / img.naturalWidth, 128 / img.naturalHeight);
-  const w = img.naturalWidth * s, h = img.naturalHeight * s;
-  const ctx = c.getContext('2d');
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, (128 - w) / 2, (128 - h) / 2, w, h);
-  return c.toDataURL('image/png');
 }

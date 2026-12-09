@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-B05H0vSlOA7sSBpXi1AeANxkivYR03a9y871BdrF3K0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://idlebound.reallynxlive.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3uwic55KmDluHpRr2Z4zy/AuuvlcGyfuAwX4aohwG94='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://idlebound.reallynxlive.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>IdleModels · Item maker</title>
 <script src="/web.js"></script>
@@ -31,7 +31,7 @@
       <label>Model <select id="model"></select></label>
       <label>Metal <select id="tier"></select></label>
     </div>
-    <div class="row"><label class="btn file">Use a picture… <input type="file" id="picture" accept="image/*" hidden></label><a class="btn" href="/">Make a model</a></div>
+    <div class="row"><a class="btn" href="/">Make a model</a><span id="shapes" class="row"></span></div>
     <h2>Stats</h2>
     <div id="stats"></div>
     <div class="row"><select id="statPick"></select><button id="statAdd">Add</button></div>
@@ -41,6 +41,8 @@
   <section class="preview">
     <h2>Preview</h2>
     <div id="card"></div>
+    <div id="styleBox"></div>
+    <h2 id="tryHead" hidden>Try it on</h2><div id="tryBox" class="tryOn" hidden></div>
   </section>
 </main>
 <script type="module" src="/nav.js"></script>

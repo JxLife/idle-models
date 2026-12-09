@@ -9,7 +9,6 @@ import { simplifyOutline } from './sketch.js';
 import { METHODS, TWO_VIEW, PICTURE_DEFAULTS, pictureUrl, loadPicture, pictureCanvas, keepPicture, preparePictures, meshFromPictures, MODEL_FILE, readModelFile, meshFromObject, makeAi3d } from './imagetool.js';
 import { loadFamilies, loadBodies, imagePixels, canvasPixels, artUrl } from './loader.js';
 import { scoreIcons, TARGETS } from './compare.js';
-import { saveToGame } from './doll-save.js';
 
 const $ = id => document.getElementById(id);
 const r5 = n => Math.round(n * 1e5) / 1e5;
@@ -1383,26 +1382,12 @@ const KEYS = [
 ];
 $('keysBody').innerHTML = `<h2>Keys</h2><table class="keys">${KEYS.map(([k, d]) => `<tr><td>${k}</td><td>${d}</td></tr>`).join('')}</table><div class="row"><button id="keysClose">Close</button></div>`;
 $('keysBtn').addEventListener('click', () => { $('keysModal').hidden = false; });
-// Save to game: the placement on the 3D bodies becomes the picture the game's 2D character holds (doll-save.js).
-async function gameSave(remove) {
-  const note = $('wearGameNote');
-  if (!model.fit) { note.textContent = 'Pick a body and place the item on it first.'; return; }
-  note.textContent = remove ? 'Removing…' : 'Saving…';
-  try {
-    const items = await fetch('/api/item-art', { cache: 'no-store' }).then(r => r.json());
-    const { done, skipped } = await saveToGame(model, bodies, families, items, remove);
-    note.textContent = (done.length ? `${remove ? 'Removed' : 'Saved'} ${done.join(', ')}. The game shows it on its next reload.` : 'Nothing saved.')
-      + (skipped.length ? ` Not game items: ${skipped.join(', ')} (set the item id or tiers on the Icon tab).` : '');
-  } catch (e) { note.textContent = `Could not save: ${e.message}`; }
-}
-$('wearSaveGame').addEventListener('click', () => gameSave(false));
-// Straight at the body from the front, far off so it is nearly flat: how the game's 2D character sees the item.
+// Straight at the body from the front, far off so it is nearly flat.
 $('wearFront').addEventListener('click', () => {
   if ($('showIconView').checked) { $('showIconView').checked = false; applyIconView(); }
   setOrtho(false);
   orbit.target.set(0, 0, 0); camera.position.set(0, 0, 9); camera.fov = 12; camera.updateProjectionMatrix(); orbit.update();
 });
-$('wearRemoveGame').addEventListener('click', () => gameSave(true));
 $('keysClose').addEventListener('click', () => { $('keysModal').hidden = true; });
 window.addEventListener('keydown', e => {
   const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
@@ -1493,7 +1478,9 @@ $('tutSkip').addEventListener('click', () => { T.on = false; tutShow(); });
   drawModelPanel();
   const start = new URLSearchParams(location.search).get('model');
   await listModels(start);
+  const startFrom = new URLSearchParams(location.search).get('start');
   if (start) await openModel(start); else rebuild();
+  if (!start && startFrom && families[startFrom]) { $('familyPick').value = startFrom; $('familyAdd').click(); }
   // For the browser tests: where a face shows on screen (the front-most facing the camera), and a gizmo drag by an
   // offset through the same events a mouse drag fires.
   const screenOf = p => { const v = itemSpace.localToWorld(new THREE.Vector3(...p)).project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
