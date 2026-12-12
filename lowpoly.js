@@ -127,7 +127,7 @@ export function lowPoly(mesh, { budget = 300, colours = 12, palette = true, tier
   for (const [l, s] of sum) { let c = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; if (recolour) c = recolour(c); hexOfLabel.set(l, palette ? snapColor(linHex(c), tier) : exactHex(c)); }
   let out = new PolyMesh(mesh.verts.map(v => [...v]), mesh.faces.map((f, i) => ({ v: [...f.v], c: hexOfLabel.get(label[i]), s: 0 })));
   if (out.triCount() > budget) out = out.simplify(budget, { colorWeight: colourWeight, borderWeight: 80, pin, featureAngle, featureWeight: 30, subset });
-  return out.mergeCoplanar(1 - Math.cos(planar * Math.PI / 180));
+  return out.orient().mergeCoplanar(1 - Math.cos(planar * Math.PI / 180));
 }
 
 // Fills every hole in a mesh (a loop of open edges) with a fan of triangles round its middle, each taking the colour

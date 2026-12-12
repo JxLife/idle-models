@@ -95,6 +95,46 @@ export class PolyMesh {
     return m.compact();
   }
 
+  // Every face turned to wind the same way as its neighbours, then each connected piece turned outward (by its volume
+  // round its middle), and faces that repeat another's corners dropped (a double-sided sheet keeps one side). Edges
+  // shared by more than two faces aren't crossed. Image-to-3D meshes often come with faces turned inside out.
+  orient() {
+    const seen = new Set(), F = [];
+    for (const f of this.faces) {
+      const k = [...f.v].sort((a, b) => a - b).join(',');
+      if (!seen.has(k)) { seen.add(k); F.push({ ...f, v: [...f.v] }); }
+    }
+    const m = new PolyMesh(this.verts.map(v => [...v]), F), edges = new Map(), key = (a, b) => a < b ? ekey(a, b) : ekey(b, a);
+    F.forEach((f, fi) => f.v.forEach((a, i) => { const k = key(a, f.v[(i + 1) % f.v.length]); (edges.get(k) || edges.set(k, []).get(k)).push(fi); }));
+    const done = new Uint8Array(F.length);
+    for (let s = 0; s < F.length; s++) {
+      if (done[s]) continue;
+      const piece = [s];
+      done[s] = 1;
+      for (let q = 0; q < piece.length; q++) {
+        const f = F[piece[q]];
+        f.v.forEach((a, i) => {
+          const b = f.v[(i + 1) % f.v.length], list = edges.get(key(a, b));
+          if (list.length !== 2) return;
+          const o = list[0] === piece[q] ? list[1] : list[0];
+          if (done[o]) return;
+          const g = F[o], j = g.v.indexOf(a);
+          if (g.v[(j + 1) % g.v.length] === b) g.v.reverse();
+          done[o] = 1;
+          piece.push(o);
+        });
+      }
+      const ids = [...new Set(piece.flatMap(fi => F[fi].v))], c = mul(ids.reduce((t, i) => add(t, m.verts[i]), [0, 0, 0]), 1 / ids.length);
+      let vol = 0;
+      for (const fi of piece) for (const t of m.triangulate(F[fi])) {
+        const [a, b, d] = t.map(k => sub(m.verts[F[fi].v[k]], c));
+        vol += dot(a, cross(b, d));
+      }
+      if (vol < 0) for (const fi of piece) F[fi].v.reverse();
+    }
+    return m;
+  }
+
   // Stitches T-junctions: where a vertex lies part-way along another face's open edge, that face gets it as a corner,
   // so cuts and welds leave no cracks.
   stitch(eps = 1e-4) {
@@ -169,19 +209,48 @@ export class PolyMesh {
     return mul(v.reduce((s, i) => add(s, this.verts[i]), [0, 0, 0]), 1 / v.length);
   }
 
-  // A face's triangles, as corner indices into f.v (earcut on the face's plane, so non-convex polygons work).
+  // A face's triangles, as corner indices into f.v (earcut on the face's own plane, so non-convex polygons work).
+  // Every triangle keeps the face's winding, judged in that plane: a sliver from corners nearly in a line can't be
+  // turned over the way a 3D normal test would.
   triangulate(f) {
     if (f.v.length === 3) return [[0, 1, 2]];
-    const n = this.faceNormal(f), ax = Math.abs(n[0]) > Math.abs(n[1]) ? (Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2) : (Math.abs(n[1]) > Math.abs(n[2]) ? 1 : 2);
-    const [u, w] = [[1, 2], [0, 2], [0, 1]][ax];
-    const pts = f.v.map(i => new THREE.Vector2(this.verts[i][u], this.verts[i][w]));
+    const n = this.faceNormal(f), u = norm(cross(Math.abs(n[0]) < .9 ? [1, 0, 0] : [0, 1, 0], n)), w = cross(n, u);
+    const pts = f.v.map(i => new THREE.Vector2(dot(this.verts[i], u), dot(this.verts[i], w)));
     let tris = THREE.ShapeUtils.triangulateShape(pts, []);
     if (!tris.length) tris = f.v.slice(2).map((_, i) => [0, i + 1, i + 2]);
-    // triangulateShape winds counter-clockwise in 2D; put each triangle back in the face's own winding.
+    // u, w, n is right-handed, so the face's own winding is counter-clockwise here.
     return tris.map(t => {
-      const [a, b, c] = t.map(i => this.verts[f.v[i]]);
-      return dot(cross(sub(b, a), sub(c, a)), n) < 0 ? [t[0], t[2], t[1]] : t;
+      const [a, b, c] = t.map(i => pts[i]);
+      return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0 ? [t[0], t[2], t[1]] : t;
     });
+  }
+
+  // Every face as triangles for the whole mesh: { verts, tris: [{ v, f }] }. A polygon's inside lines never lie on
+  // another face's edge or inside line (two flat faces sharing two corners, front and back of a thin part, would
+  // otherwise put four triangles on one line): it is tried from each corner, and failing that fanned round a new
+  // middle vertex (added to verts).
+  triangles() {
+    const verts = this.verts, tris = [], key = (a, b) => a < b ? ekey(a, b) : ekey(b, a), taken = new Set();
+    this.faces.forEach(f => f.v.forEach((a, i) => taken.add(key(a, f.v[(i + 1) % f.v.length]))));
+    let extra = null;
+    this.faces.forEach((f, fi) => {
+      if (f.v.length === 3) { tris.push({ v: [...f.v], f: fi }); return; }
+      let best = null;
+      for (let r = 0; r < f.v.length && !best; r++) {
+        const rot = [...f.v.slice(r), ...f.v.slice(0, r)], ts = this.triangulate({ ...f, v: rot }).map(t => t.map(k => rot[k]));
+        const own = new Set(rot.map((a, i) => key(a, rot[(i + 1) % rot.length])));
+        const chords = [...new Set(ts.flatMap(t => t.map((a, i) => key(a, t[(i + 1) % 3]))))].filter(k => !own.has(k));
+        if (chords.every(k => !taken.has(k))) { best = ts; chords.forEach(k => taken.add(k)); }
+      }
+      if (!best) {
+        extra ||= verts.map(v => [...v]);
+        const c = extra.length;
+        extra.push(mul(f.v.reduce((t, i) => add(t, verts[i]), [0, 0, 0]), 1 / f.v.length));
+        best = f.v.map((a, i) => [a, f.v[(i + 1) % f.v.length], c]);
+      }
+      for (const v of best) tris.push({ v, f: fi });
+    });
+    return { verts: extra || verts, tris };
   }
 
   // Neighbouring triangle faces of one colour and plane become one polygon when they make a single loop.
@@ -344,11 +413,10 @@ export class PolyMesh {
   // than featureAngle degrees (a crest, a rim) are weighted by featureWeight the same way, so they stay crisp. subset:
   // a merged vertex stays at one of the two it came from (no new positions, so nothing pokes out of a curved surface).
   simplify(target, { colorWeight = 8, borderWeight = 20, pin = null, featureAngle = 0, featureWeight = 0, subset = false } = {}) {
-    const src = this.weld();
-    const tris = [];
-    src.faces.forEach(f => src.triangulate(f).forEach(t => tris.push({ v: t.map(i => f.v[i]), c: f.c, s: f.s, alive: true })));
+    const src = this.weld(), all = src.triangles();
+    const tris = all.tris.map(t => ({ v: t.v, c: src.faces[t.f].c, s: src.faces[t.f].s, alive: true }));
     if (tris.length <= target) return src;
-    const P = src.verts.map(v => [...v]), Q = P.map(() => new Float64Array(10)), vt = P.map(() => new Set()), ver = P.map(() => 0), dead = P.map(() => false);
+    const P = all.verts.map(v => [...v]), Q = P.map(() => new Float64Array(10)), vt = P.map(() => new Set()), ver = P.map(() => 0), dead = P.map(() => false);
     const pinned = P.map(p => !!pin?.(p));
     const addQ = (q, n, d, w) => { const [a, b, c] = n; const k = [a * a, a * b, a * c, a * d, b * b, b * c, b * d, c * c, c * d, d * d]; for (let i = 0; i < 10; i++) q[i] += k[i] * w; };
     const triNormal = t => { const [a, b, c] = t.v.map(i => P[i]); const n = cross(sub(b, a), sub(c, a)); return [norm(n), len(n) / 2]; };
@@ -397,6 +465,10 @@ export class PolyMesh {
       const shared = [...vt[a]].filter(ti => tris[ti].v.includes(b));
       const na = neighbours(a), nb = neighbours(b), common = [...na].filter(v => nb.has(v));
       if (common.length !== shared.length || !shared.length) continue;
+      // Nor may it fold two faces onto the same corners.
+      const sharedSet = new Set(shared), cornersKey = t => t.map(v => v === b ? a : v).sort((x, y) => x - y).join(',');
+      const atA = new Set([...vt[a]].filter(ti => !sharedSet.has(ti)).map(ti => cornersKey(tris[ti].v)));
+      if ([...vt[b]].some(ti => !sharedSet.has(ti) && atA.has(cornersKey(tris[ti].v)))) continue;
       // No face may flip over.
       let flips = false;
       for (const ti of new Set([...vt[a], ...vt[b]])) {
@@ -417,7 +489,7 @@ export class PolyMesh {
       for (const n of neighbours(a)) pushEdge(a, n);
     }
     const out = new PolyMesh(P, tris.filter(t => t.alive).map(t => ({ v: t.v, c: t.c, s: t.s })));
-    return out.compact().mergeCoplanar();
+    return out.compact().orient().mergeCoplanar();
   }
 
   // ── Output ───────────────────────────────────────────────────────────
@@ -484,26 +556,34 @@ export class PolyMesh {
   }
 
   // A binary glTF (.glb) for Blender: one material per colour (named by its hex, metal ones shiny) instead of vertex
-  // colours, so each colour is a material Blender shows and can change; faces keep their flat or smooth normals.
+  // colours, so each colour is a material Blender shows and can change. A model with only flat faces shares each
+  // corner within a colour and leaves normals out (glTF then shades every face flat), so it comes in joined up and
+  // only colour borders need merging; one with smooth faces keeps its own normals, each triangle apart.
   toGLB(tier = 'bronze', name = 'model') {
-    const byColour = new Map();
+    const byColour = new Map(), shared = !this.faces.some(f => f.s);
     const smoothN = new Map();
     this.faces.forEach((f, fi) => { if (f.s) { const n = this.faceNormal(fi); for (const v of f.v) smoothN.set(v, add(smoothN.get(v) || [0, 0, 0], n)); } });
-    this.faces.forEach((f, fi) => {
-      const hex = paintHex(f.c, tier), key = `${hex}|${isShiny(f.c) ? 1 : 0}`, n = this.faceNormal(fi);
-      if (!byColour.has(key)) byColour.set(key, { hex, shiny: isShiny(f.c), pos: [], nrm: [] });
+    const { verts, tris } = this.triangles(), normals = this.faces.map((f, fi) => this.faceNormal(fi));
+    for (const { v: tri, f: fi } of tris) {
+      const f = this.faces[fi], hex = paintHex(f.c, tier), key = `${hex}|${isShiny(f.c) ? 1 : 0}`;
+      if (!byColour.has(key)) byColour.set(key, { hex, shiny: isShiny(f.c), pos: [], nrm: [], idx: [], at: new Map() });
       const g = byColour.get(key);
-      for (const tri of this.triangulate(f)) for (const k of tri) { const v = f.v[k]; g.pos.push(...this.verts[v]); g.nrm.push(...(f.s ? norm(smoothN.get(v)) : n)); }
-    });
+      for (const v of tri) {
+        if (shared) {
+          if (!g.at.has(v)) { g.at.set(v, g.pos.length / 3); g.pos.push(...verts[v]); }
+          g.idx.push(g.at.get(v));
+        } else { g.pos.push(...verts[v]); g.nrm.push(...(f.s && smoothN.has(v) ? norm(smoothN.get(v)) : normals[fi])); }
+      }
+    }
     const groups = [...byColour.values()].filter(g => g.pos.length);
     const chunks = [], bufferViews = [], accessors = [], primitives = [], materials = [];
     let offset = 0;
-    const put = (arr, extra) => {
-      const f = new Float32Array(arr);
+    const put = (arr, extra, index = false) => {
+      const f = index ? new Uint32Array(arr) : new Float32Array(arr);
       chunks.push(new Uint8Array(f.buffer));
-      bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: f.byteLength, target: 34962 });
+      bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: f.byteLength, target: index ? 34963 : 34962 });
       offset += f.byteLength;
-      accessors.push({ bufferView: bufferViews.length - 1, componentType: 5126, count: arr.length / 3, type: 'VEC3', ...extra });
+      accessors.push({ bufferView: bufferViews.length - 1, componentType: index ? 5125 : 5126, count: index ? arr.length : arr.length / 3, type: index ? 'SCALAR' : 'VEC3', ...extra });
       return accessors.length - 1;
     };
     const c = new THREE.Color();
@@ -512,10 +592,10 @@ export class PolyMesh {
       const max = [0, 1, 2].map(k => Math.max(...g.pos.filter((_, j) => j % 3 === k)));
       const nrm = g.nrm.slice();
       for (let j = 0; j < nrm.length; j += 3) { const l = Math.hypot(nrm[j], nrm[j + 1], nrm[j + 2]) || 1; nrm[j] /= l; nrm[j + 1] /= l; nrm[j + 2] /= l; }
-      const POSITION = put(g.pos, { min, max }), NORMAL = put(nrm);
+      const POSITION = put(g.pos, { min, max });
       c.set(g.hex);
       materials.push({ name: g.hex.replace('#', 'c_'), pbrMetallicRoughness: { baseColorFactor: [c.r, c.g, c.b, 1], metallicFactor: g.shiny ? .6 : 0, roughnessFactor: g.shiny ? .45 : .9 } });
-      primitives.push({ attributes: { POSITION, NORMAL }, material: i, mode: 4 });
+      primitives.push(shared ? { attributes: { POSITION }, indices: put(g.idx, {}, true), material: i, mode: 4 } : { attributes: { POSITION, NORMAL: put(nrm) }, material: i, mode: 4 });
     });
     const json = { asset: { version: '2.0', generator: 'IdleModels' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name }],
       meshes: [{ name, primitives }], materials, buffers: [{ byteLength: offset }], bufferViews, accessors };

@@ -21,7 +21,7 @@ export const METHODS = {
   ai: '3D model: built by Meshy or Scenario, using credits once per picture',
 };
 export const TWO_VIEW = new Set(['hull', 'oval']);
-export const PICTURE_DEFAULTS = { method: 'round', puff: .55, depth: .2, slope: .45, thick: .35, straight: .8, lightWeight: .5, aiModel: 'meshy', glb: '', match: true, sides: 8, detail: .015, budget: 300, colours: 12, palette: true, tier: '', tolerance: 40, holes: false, crop: true, skipDark: true, light: true, sideFlip: false, axis: 'up' };
+export const PICTURE_DEFAULTS = { method: 'round', puff: .55, depth: .2, slope: .45, thick: .35, straight: .8, lightWeight: .5, aiModel: 'meshy', glb: '', match: true, thickness: 1, sides: 8, detail: .015, budget: 300, colours: 12, palette: true, tier: '', tolerance: 40, holes: false, crop: true, skipDark: true, light: true, sideFlip: false, axis: 'up' };
 
 // A picture's address: a game icon by item id, a saved picture ('images/<name>.png'), or any URL or data URL.
 export async function pictureUrl(src) {
@@ -76,7 +76,7 @@ export async function meshFromPictures(p, { shading = null, cache } = {}) {
   if (TWO_VIEW.has(q.method) && !side) throw new Error('Add a side picture for Front + side.');
   if (q.method === 'ai') {
     if (!q.glb) throw new Error('Press "Make the 3D shape" to have it built.');
-    return meshFromObject(await loadGlb(q.glb, cache), { budget: q.budget, colours: q.colours, palette: q.palette, tier: q.tier || null, picture: q.match ? front : null });
+    return meshFromObject(await loadGlb(q.glb, cache), { budget: q.budget, colours: q.colours, palette: q.palette, tier: q.tier || null, picture: q.match ? front : null, thickness: q.thickness });
   }
   if (q.method === 'spin' && q.axis === 'across') {
     // Lying down: spun on the picture turned upright, then turned back; the light is looked up where it ends up.
@@ -132,7 +132,8 @@ export async function readModelFile(file) {
 // vertex colours, texture and material), centred and `size` tall at most, then lowPoly(): a few clean colour regions,
 // reduced to `budget` triangles keeping region borders and sharp edges, flat facets. palette false keeps the colours.
 // fill closes small gaps; picture (the picture it was made from, prepared) gives each region its nearest colour.
-export function meshFromObject(root, { size = 1.8, budget = 400, colours = 12, palette = true, tier = null, featureAngle = 35, lightWeight = .5, fill = true, picture = null } = {}) {
+// thickness (0 to 1) squashes it front to back.
+export function meshFromObject(root, { size = 1.8, budget = 400, colours = 12, palette = true, tier = null, featureAngle = 35, lightWeight = .5, fill = true, picture = null, thickness = 1 } = {}) {
   root.updateMatrixWorld(true);
   const verts = [], faces = [], textures = new Map(), lin = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
   const texel = (tex, u, v) => {
@@ -179,6 +180,14 @@ export function meshFromObject(root, { size = 1.8, budget = 400, colours = 12, p
   mesh.verts = mesh.verts.map(v => [(v[0] - mid.x) * s, (v[1] - mid.y) * s, (v[2] - mid.z) * s]);
   // Triangles that weld into a line or point are dropped.
   mesh.faces = mesh.faces.filter(f => new Set(f.v).size === 3);
+  // thickness: how deep it stays front to back, a share of how it was made (a cape made as thick as a pillar).
+  if (thickness < 1) {
+    for (const v of mesh.verts) v[2] *= thickness;
+    const big = Math.max(...[0, 1, 2].map(k => Math.max(...mesh.verts.map(v => v[k])) - Math.min(...mesh.verts.map(v => v[k])))), t = size / Math.max(big, 1e-6);
+    mesh.verts = mesh.verts.map(v => v.map(x => x * t));
+  }
+  const tidy = mesh.orient();
+  mesh.faces = tidy.faces;
   // With the picture it was made from, each region takes that picture's nearest colour.
   const own = picture ? pictureColours(picture, Math.max(4, colours)) : null;
   return lowPoly(fill ? fillHoles(mesh) : mesh, { budget, colours, palette, tier, featureAngle, lightWeight, recolour: own?.length ? c => nearestColour(c, own) : null });

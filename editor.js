@@ -456,7 +456,7 @@ $('drawMake').addEventListener('click', () => {
 // for the next picture; a step made here can be opened in it again (Change in Picture to 3D…).
 const P = { mode: 'picture', step: null, slot: 'front', front: null, side: null, file: null, fileName: '', params: { ...PICTURE_DEFAULTS, size: 1.8 }, two: 'oval', cache: new Map(), gen: 0, mesh: null, timer: null, pickFor: 'front' };
 const pv = { renderer: null, scene: null, cam: null, orbit: null, obj: null, running: false };
-const PARAM_KEYS = { round: ['puff', 'straight'], flat: ['depth', 'straight'], facet: ['slope', 'thick', 'straight'], spin: ['axis', 'sides', 'detail'], hull: ['sideFlip', 'straight'], oval: ['sides', 'detail', 'sideFlip'], ai: ['aiModel', 'glb', 'match'] };
+const PARAM_KEYS = { round: ['puff', 'straight'], flat: ['depth', 'straight'], facet: ['slope', 'thick', 'straight'], spin: ['axis', 'sides', 'detail'], hull: ['sideFlip', 'straight'], oval: ['sides', 'detail', 'sideFlip'], ai: ['aiModel', 'glb', 'match', 'thickness'] };
 let aiInfo = { models: [] };
 // Image-to-3D spends the owner's Meshy or Scenario credits, so it is only offered where their key is (never on the
 // website, whose web.js has no image-to-3D).
@@ -542,6 +542,7 @@ function drawPictureWindow() {
     p.method === 'ai' ? `<div id="aiBox">${aiChoice()?.ready === false ? `<p class="bad">${esc(aiChoice().noKey)}</p>` : ''}
       ${sel('aiModel', 'Made by', aiInfo.models.map(m => [m.key, `${m.name} (about ${m.cost} credits)`]))}
       <label class="check"><input type="checkbox" data-p="match"> Colours from the picture</label>
+      ${p.glb ? slider('thickness', 'Thickness', .05, 1, .05) : ''}
       <div class="row"><button id="aiGo" class="primary" ${aiChoice()?.ready && P.front ? '' : 'disabled'}>${p.glb ? 'Made: make it again' : 'Make the 3D shape'}</button></div>
       <p class="muted" id="aiNote">${p.glb ? 'Triangles and colours below change it for free.' : `${esc(aiChoice()?.name.split(' (')[0] || 'It')} builds it once; it is kept, so asking again is free.`}</p></div>` : '',
     p.method === 'spin' ? sel('axis', 'Turns round', [['up', 'Upright (a pot, a pillar)'], ['across', 'Lying down (a fish, a log)']]) : '',
